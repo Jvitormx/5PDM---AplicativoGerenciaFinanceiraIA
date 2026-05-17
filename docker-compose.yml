@@ -1,0 +1,53 @@
+version: '3.8'
+
+services:
+  # 1. Banco de Dados PostgreSQL
+  db:
+    image: postgres:15-alpine
+    container_name: financas_db
+    restart: always
+    environment:
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: senha_super_segura
+      POSTGRES_DB: financas_app
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  # 2. Painel pgAdmin (Para você ver as tabelas no navegador)
+  pgadmin:
+    image: dpage/pgadmin4
+    container_name: financas_pgadmin
+    restart: always
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@admin.com
+      PGADMIN_DEFAULT_PASSWORD: admin
+    ports:
+      - "5050:80"
+    depends_on:
+      - db
+
+  # 3. Nossa API em FastAPI
+  api:
+    build: 
+      context: ./backend
+    container_name: financas_api
+    restart: always
+    # Este volume espelha a pasta local para dentro do contêiner.
+    # Assim, se você alterar o main.py, o servidor atualiza sozinho sem precisar reiniciar o Docker!
+    volumes:
+      - ./backend:/app
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=postgresql://admin:senha_super_segura@db:5432/financas_app
+      # As chaves abaixo você colocará no seu arquivo .env
+      - GEMINI_API_KEY=${GEMINI_API_KEY} 
+    depends_on:
+      - db
+    # Comando para rodar o servidor em modo de desenvolvimento (hot-reload)
+    command: uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+
+volumes:
+  postgres_data:
